@@ -15,8 +15,17 @@ PRのレビューコメントを確認し、コード修正 → commit → push 
    ```
 
 2. **レビューコメントを取得**（owner/repoはURLから抽出）:
+
+   まず件数を確認:
    ```bash
-   gh api /repos/{owner}/{repo}/pulls/{number}/comments
+   gh api "/repos/{owner}/{repo}/pulls/{number}/comments?per_page=1" --include | grep -i 'link:' | grep -oP 'page=\K\d+(?=>; rel="last")' || echo "1"
+   ```
+   件数が100件超の場合はユーザーに報告し、続行確認を行う。
+
+   全コメントを取得（100件超の場合はページネーション）:
+   ```bash
+   gh api "/repos/{owner}/{repo}/pulls/{number}/comments?per_page=100"
+   # 必要に応じて &page=2, &page=3 ... と繰り返す
    ```
 
 3. **コメントを分析**:
@@ -55,7 +64,7 @@ PRのレビューコメントを確認し、コード修正 → commit → push 
 
 ## Rules
 
-- 返信は簡潔に。「ありがとうございます」等の社交辞令は不要（Bot相手の場合が多い）
+- 返信には、対応結果・変更内容・根拠・未対応理由だけを記載する。挨拶、感謝、定型的な同意、謝罪、依頼、結びの文は追加しない（例: 「ありがとうございます」「ご指摘のとおりです」「確認しました」「よろしくお願いします」）。相手が Bot か人かにかかわらず適用する
 - 修正コミットは変更ごとにまとめて1つでよい（コメント単位で分けない）
 - commit後は必ず push する
 - lint・テストが通らない場合はユーザーに相談する
