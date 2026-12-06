@@ -1,4 +1,4 @@
-.PHONY: all prezto vim deinvim bash tmux git pyenv zsh_completion claude-skills opencode
+.PHONY: all prezto vim deinvim bash tmux git pyenv zsh_completion claude-skills opencode herdr
 
 .DEFAULT_GOAL := help
 
@@ -78,6 +78,23 @@ opencode: ## install OpenCode settings
 		name=$$(basename $$prompt); \
 		ln -sfnT $$prompt ${HOME}/.config/opencode/prompts/$$name; \
 		echo "linked: prompts/$$name"; \
+	done
+
+HERDR_LINKS := config/herdr/config.toml:${HOME}/.config/herdr/config.toml config/herdr/herdr-find:${HOME}/.local/bin/herdr-find
+
+herdr: ## install herdr TUI settings and herdr-find
+	mkdir -p ${HOME}/.config/herdr ${HOME}/.local/bin
+	@for pair in $(HERDR_LINKS); do \
+		src=${PWD}/$${pair%%:*}; dst=$${pair#*:}; \
+		if [ -L "$$dst" ] && [ "$$(readlink -f "$$dst")" = "$$src" ]; then \
+			echo "skip: $$dst (already linked)"; \
+		else \
+			if [ -e "$$dst" ] || [ -L "$$dst" ]; then \
+				mv "$$dst" "$$dst.$$(date +%Y%m%d_%H%M%S)"; \
+			fi; \
+			ln -s "$$src" "$$dst"; \
+			echo "linked: $$dst"; \
+		fi; \
 	done
 
 yazi:

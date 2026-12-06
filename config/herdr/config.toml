@@ -1,0 +1,30 @@
+onboarding = false
+
+# --- T3 (herdr.dev/layouts/JinJieBeWater/herdr-t3) 寄せの設定 ---
+[ui]
+agent_panel_sort = "priority"          # 対応が必要なエージェントを上に（Inbox 相当）
+status_indicators = "symbols"          # blocked/working/done/idle を別の記号で
+pane_borders = "always"                # 1枚でも枠付きペイン
+show_agent_labels_on_pane_borders = true
+hide_tab_bar_when_single_tab = true
+
+[ui.sidebar.agents]
+rows = [["state_icon", "state_text", "workspace"], ["agent"]]
+
+[ui.sidebar.spaces]
+rows = [["state_icon", "workspace"], ["branch", "git_status"]]
+
+[ui.toast]
+delivery = "herdr"
+
+[keys]
+next_agent = "prefix+]"
+previous_agent = "prefix+["
+
+# エージェント検索（タイトル・space・cwd で絞り込み、Enter で移動）
+[[keys.command]]
+key = "prefix+f"
+type = "popup"
+command = "$HOME/.local/bin/herdr-find"
+width = "90%"
+height = "85%"

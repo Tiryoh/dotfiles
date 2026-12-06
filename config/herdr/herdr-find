@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# herdr-find: herdr のエージェントを探して、そのペインへ移動する。
+#
+# 使い方:
+#   herdr-find                 # fzf で選んで Enter で移動
+#   herdr-find --source NAME   # 検索ソースを指定（既定: agents）
+#
+# 検索ソース（source_<NAME> 関数）は、1行1候補の TSV を出す:
+#   <pane_id> \t <fzf に表示する文字列>
+# 1列目の pane_id だけをプレビューと移動に使うので、ソースを足すときは
+# この形式を守れば UI 側を変えずに済む。
+#
+# 今あるソース:
+#   agents : herdr agent list のタイトル・space・cwd・状態（ファイルは読まない）
+#   screen : 各ペインの今の画面の文字（1行1候補。スクロールバックは対象外）
+# 将来足す想定:
+#   logs   : 会話ログ（~/.claude/projects/*/<session>.jsonl）の全文検索。
+#            agent_session.value -> pane_id の対応で同じ TSV を出し、
+#            fzf の reload でソースを切り替える。
+
+set -euo pipefail
+
+SELF="$(readlink -f "$0")"
+
+die() { printf 'herdr-find: %s\n' "$*" >&2; exit 1; }
+
+for cmd in herdr jq fzf; do
+  command -v "$cmd" >/dev/null 2>&1 || die "$cmd が見つかりません"
+done
+
+# --- 検索ソース -------------------------------------------------------------
+
+# サイドバーの priority 順に近い並び: blocked, done, working, idle, unknown
+source_agents() {
+  local ws_json
+  ws_json="$(herdr workspace list)"
+  herdr agent list | jq -r --argjson ws "$ws_json" '
+    ($ws.result.workspaces | map({(.workspace_id): .label}) | add) as $label
+    | def rank: {"blocked":0,"done":1,"working":2,"idle":3}[.] // 4;
+      def mark: {"blocked":"!","done":"✓","working":"…","idle":"·"}[.] // "?";
+    .result.agents
+    | sort_by((.agent_status | rank), -(.state_change_seq // 0))
+    | .[]
+    | [ .pane_id,
+        ( (.agent_status | mark) + " "
+          + (.agent_status | .[0:7] | . + (" " * (7 - length))) + "  "
+          + ($label[.workspace_id] // .workspace_id) + "  "
+          + (.terminal_title_stripped // .terminal_title // "")
+          + "  [" + .agent + " · " + ((.foreground_cwd // .cwd // "") | sub(".*/"; "")) + "]" )
+      ]
+    | @tsv'
+}
+
+# 各ペインの今の画面を1行1候補にする（スクロールバックは対象外）。
+# 表示: <space> · <タイトル> │ <画面の行>
+source_screen() {
+  local ws_json tmp pane label
+  ws_json="$(herdr workspace list)"
+  tmp="$(mktemp -d)"
+  while IFS=$'\t' read -r pane label; do
+    {
+      herdr pane read "$pane" --source visible 2>/dev/null \
+        | grep -P '[\p{L}\p{N}]' \
+        | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+        | awk -v p="$pane" -v l="$label" '!seen[$0]++ { print p "\t" l " │ " $0 }' \
+        > "$tmp/${pane//[^A-Za-z0-9]/_}"
+    } &
+  done < <(herdr agent list | jq -r --argjson ws "$ws_json" '
+    ($ws.result.workspaces | map({(.workspace_id): .label}) | add) as $label
+    | .result.agents[]
+    | [ .pane_id,
+        (($label[.workspace_id] // .workspace_id) + " · "
+         + (.terminal_title_stripped // .terminal_title // "")) ]
+    | @tsv')
+  wait
+  cat "$tmp"/* 2>/dev/null || true
+  rm -rf "$tmp"
+}
+
+run_source() {
+  local name="$1"
+  declare -F "source_$name" >/dev/null || die "未知のソース: $name"
+  "source_$name"
+}
+
+# --- プレビューと移動（全ソース共通: pane_id を受け取る） ---------------------
+
+preview_pane() {
+  # 今の画面だけを表示する。末尾の空行は落とす。
+  herdr pane read "$1" --source visible --format ansi 2>/dev/null \
+    | sed -e :a -e '/^[[:space:]]*$/{$d;N;ba' -e '}' \
+    || echo "(画面を読めませんでした: $1)"
+}
+
+focus_pane() {
+  herdr agent focus "$1" >/dev/null
+}
+
+# --- 内部サブコマンド（fzf から呼ぶ） ----------------------------------------
+
+case "${1:-}" in
+  _source)  run_source "${2:?}"; exit ;;
+  _preview) preview_pane "${2:?}"; exit ;;
+  _focus)   focus_pane "${2:?}"; exit ;;
+esac
+
+# --- メイン ------------------------------------------------------------------
+
+source_name="agents"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --source) source_name="${2:?--source に名前が必要です}"; shift 2 ;;
+    -h|--help) sed -n '2,6p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "不明な引数: $1" ;;
+  esac
+done
+
+run_source "$source_name" >/dev/null  # ソース名の確認と早期エラー
+
+# ヘッダー: 今のモードに ▶ を付け、切り替えキーを常に見せる
+# （change-header:... の形で渡すので、中に括弧を使わない）
+header_for() {
+  local a="  " s="  "
+  case "$1" in agents) a="▶ " ;; screen) s="▶ " ;; esac
+  printf '%sエージェント一覧 [ctrl-a]   %s画面の文字 [ctrl-s]   │  Enter: 移動  esc: 閉じる' "$a" "$s"
+}
+
+selected="$(
+  "$SELF" _source "$source_name" | fzf \
+    --delimiter=$'\t' --with-nth=2.. \
+    --ansi --no-sort --layout=reverse \
+    --prompt="$source_name> " \
+    --header="$(header_for "$source_name")" --header-first \
+    --preview="'$SELF' _preview {1}" \
+    --preview-window='down,60%,follow' \
+    --bind="ctrl-a:reload('$SELF' _source agents)+change-prompt(agents> )+change-header:$(header_for agents)" \
+    --bind="ctrl-s:reload('$SELF' _source screen)+change-prompt(screen> )+change-header:$(header_for screen)" \
+  || true
+)"
+
+[[ -n "$selected" ]] || exit 0
+focus_pane "${selected%%$'\t'*}"
