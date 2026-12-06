@@ -85,7 +85,7 @@ HERDR_LINKS := config/herdr/config.toml:${HOME}/.config/herdr/config.toml config
 herdr: ## install herdr TUI settings and herdr-find
 	mkdir -p ${HOME}/.config/herdr ${HOME}/.local/bin
 	@for pair in $(HERDR_LINKS); do \
-		src=${PWD}/$${pair%%:*}; dst=$${pair#*:}; \
+		src=$(CURDIR)/$${pair%%:*}; dst=$${pair#*:}; \
 		if [ -L "$$dst" ] && [ "$$(readlink -f "$$dst")" = "$$src" ]; then \
 			echo "skip: $$dst (already linked)"; \
 		else \
