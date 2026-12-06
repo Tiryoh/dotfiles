@@ -1,4 +1,4 @@
-.PHONY: all prezto vim deinvim bash tmux git pyenv zsh_completion claude-skills opencode herdr
+.PHONY: all prezto vim nvim deinvim bash tmux git pyenv zsh_completion claude-skills opencode herdr
 
 .DEFAULT_GOAL := help
 
@@ -18,6 +18,18 @@ vim: ## install vimrc without dein.vim
 	mkdir ${HOME}/.vim/swap
 	mkdir ${HOME}/.vim/backup
 	mkdir ${HOME}/.vim/dict
+
+nvim: ## install Neovim settings
+	mkdir -p ${HOME}/.config
+	@if [ -L ${HOME}/.config/nvim ] && [ "$$(readlink -f ${HOME}/.config/nvim)" = "$(CURDIR)/config/nvim" ]; then \
+		echo "skip: nvim (already linked)"; \
+	else \
+		if [ -e ${HOME}/.config/nvim ] || [ -L ${HOME}/.config/nvim ]; then \
+			mv ${HOME}/.config/nvim ${HOME}/.config/nvim.$$(date +%Y%m%d_%H%M%S); \
+		fi; \
+		ln -s $(CURDIR)/config/nvim ${HOME}/.config/nvim; \
+		echo "linked: nvim"; \
+	fi
 
 deinvim: ## install dein.vim (vimrc settings required)
 	/bin/bash ./etc/init/install_deinvim.sh
