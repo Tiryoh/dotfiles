@@ -1,10 +1,10 @@
 onboarding = false
 
-# --- T3 (herdr.dev/layouts/JinJieBeWater/herdr-t3) 寄せの設定 ---
+# --- Settings inspired by the T3 layout (herdr.dev/layouts/JinJieBeWater/herdr-t3) ---
 [ui]
-agent_panel_sort = "priority"          # 対応が必要なエージェントを上に（Inbox 相当）
-status_indicators = "symbols"          # blocked/working/done/idle を別の記号で
-pane_borders = "always"                # 1枚でも枠付きペイン
+agent_panel_sort = "priority"          # agents that need attention first (like T3's Inbox)
+status_indicators = "symbols"          # distinct marks for blocked/working/done/idle
+pane_borders = "always"                # frame panes even when there is only one
 show_agent_labels_on_pane_borders = true
 hide_tab_bar_when_single_tab = true
 
@@ -21,7 +21,7 @@ delivery = "herdr"
 next_agent = "prefix+]"
 previous_agent = "prefix+["
 
-# エージェント検索（タイトル・space・cwd で絞り込み、Enter で移動）
+# Agent search: filter by title, space, cwd or screen text, press Enter to jump
 [[keys.command]]
 key = "prefix+f"
 type = "popup"
