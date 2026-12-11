@@ -22,6 +22,7 @@
 	defaultBranch = main
 [ghq]
 	root = ~/worktree
+	root = ~/worktrees
 	root = ~/ghq
 [filter "lfs"]
 	clean = git-lfs clean -- %f
