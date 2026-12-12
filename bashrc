@@ -18,7 +18,6 @@ shopt -s histappend
 # for setting history length see HISTSIZE and HISTFILESIZE in bash(1)
 HISTSIZE=1000
 HISTFILESIZE=2000
-HISTTIMEFORMAT="%d/%m/%y %T "
 
 # check the window size after each command and, if necessary,
 # update the values of LINES and COLUMNS.
@@ -38,7 +37,7 @@ fi
 
 # set a fancy prompt (non-color, unless we know we "want" color)
 case "$TERM" in
-    xterm-color) color_prompt=yes;;
+    xterm-color|*-256color) color_prompt=yes;;
 esac
 
 # uncomment for a colored prompt, if the terminal has the capability; turned
@@ -48,12 +47,12 @@ esac
 
 if [ -n "$force_color_prompt" ]; then
     if [ -x /usr/bin/tput ] && tput setaf 1 >&/dev/null; then
-    # We have color support; assume it's compliant with Ecma-48
-    # (ISO/IEC-6429). (Lack of such support is extremely rare, and such
-    # a case would tend to support setf rather than setaf.)
-    color_prompt=yes
+	# We have color support; assume it's compliant with Ecma-48
+	# (ISO/IEC-6429). (Lack of such support is extremely rare, and such
+	# a case would tend to support setf rather than setaf.)
+	color_prompt=yes
     else
-    color_prompt=
+	color_prompt=
     fi
 fi
 
@@ -85,6 +84,9 @@ if [ -x /usr/bin/dircolors ]; then
     alias egrep='egrep --color=auto'
 fi
 
+# colored GCC warnings and errors
+#export GCC_COLORS='error=01;31:warning=01;35:note=01;36:caret=01;32:locus=01:quote=01'
+
 # some more ls aliases
 alias ll='ls -alF'
 alias la='ls -A'
@@ -114,33 +116,44 @@ if ! shopt -oq posix; then
   fi
 fi
 
-# clip board settings
+[ -f /opt/ros/jazzy/setup.bash ] && source /opt/ros/jazzy/setup.bash
+[ -f /opt/ros/lyrical/setup.bash ] && source /opt/ros/lyrical/setup.bash
+[ -f /usr/share/colcon_cd/function/colcon_cd.sh ] && source /usr/share/colcon_cd/function/colcon_cd.sh
 
-alias pbcopy="xsel --clipboard --input"
-alias pbpaste="xsel --clipboard --output"
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+#MYWLANIP=`ip a show "$(ip a | grep -o -E "wl.*:" | sed -e "s/://g" | head -n1)" 2>/dev/null | grep -o -E "([0-9]+\.){3}[0-9]+" | head -n1`
+#export ROS_DOMAIN_ID=$(echo "$MYWLANIP" | awk -F. '{print $4}')
 
-# git settings
-function parse_git_branch {
-    git branch --no-color 2> /dev/null | sed -e '/^[^*]/d' -e 's/* \(.*\)/ [\1]/'
+function set_dds_discovery_range() {
+  export ROS_AUTOMATIC_DISCOVERY_RANGE=$1
 }
-function promps {
-    local  BLUE="\[\e[1;34m\]"
-    local  RED="\[\e[1;31m\]"
-    local  GREEN="\[\e[1;32m\]"
-    local  WHITE="\[\e[00m\]"
-    local  GRAY="\[\e[1;37m\]"
 
-    case $TERM in
-        xterm*) TITLEBAR='\[\e]0;\W\007\]';;
-        *)      TITLEBAR="";;
-    esac
-    local BASE="\u@\h"
-    PS1="${TITLEBAR}${GREEN}${BASE}${WHITE}:${BLUE}\w${GREEN}\$(parse_git_branch)${BLUE}\n\$${WHITE} "
+_set_dds_discovery_range() {
+  local cur prev words cword split
+  _init_completion || return
+  case $cword in
+    1)
+      COMPREPLY=( $(compgen -W 'SUBNET LOCALHOST OFF' -- "$cur") )
+      ;;
+  esac
 }
-promps
 
-if [ ! "$BASH_PROFILE_LOADED" ]; then
-    # echo "bash_profile loaded."
-    source ~/.bash_profile
-fi
+complete -F _set_dds_discovery_range set_dds_discovery_range
+
+## PS1
+function __ps1_setting() {
+  local -r info="\[\033[01;33m\][$ROS_DOMAIN_ID($ROS_AUTOMATIC_DISCOVERY_RANGE)@${ROS_DISTRO}]\[\033[00m\]"
+
+  local -r user_color='\[\033[01;32m\]'
+  local -r user="${user_color}\u@\h\[\033[00m\]"
+
+  local -r path='\[\033[01;34m\]\w\[\033[00m\]'
+  local -r ps1_status="\[\033[01;31m\]\$(code=\${?##0}; echo \${code:+\${code}})\[\033[00m\]"
+
+  # shellcheck disable=SC2154
+  export PS1="\${debian_chroot:+(\$debian_chroot)}${ps1_status}${info}${user}:${path}\n\$ "
+}
+
+__ps1_setting
+unset __ps1_setting
 
