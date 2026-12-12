@@ -1,4 +1,4 @@
-.PHONY: all prezto vim nvim deinvim bash tmux git pyenv zsh_completion claude-skills opencode herdr
+.PHONY: all prezto vim nvim deinvim bash tmux git pyenv zsh_completion skills claude-skills agent-skills opencode herdr
 
 .DEFAULT_GOAL := help
 
@@ -57,24 +57,38 @@ pyenv: ## install pyenv
 zsh_completion: ## install zsh_completion
 	@echo "Moved to https://github.com/Tiryoh/prezto/tree/master/modules/completion/opt"
 
-CLAUDE_SKILLS_SRC := $(wildcard ${PWD}/skills/*)
-CLAUDE_SKILLS_DST_DIR := $(if $(wildcard ${HOME}/.claude/),${HOME}/.claude/skills,${HOME}/.config/claude/skills)
 OPENCODE_AGENTS_SRC := $(wildcard ${PWD}/config/opencode/agents/*.md)
 OPENCODE_PROMPTS_SRC := $(wildcard ${PWD}/config/opencode/prompts/*)
+SKILLS_SRC := $(wildcard ${PWD}/skills/*)
+AGENT_SKILLS_DST_DIR := ${HOME}/.agents/skills
+CLAUDE_SKILLS_SRC := $(wildcard ${PWD}/skills/*)
+CLAUDE_SKILLS_DST_DIR := $(if $(wildcard ${HOME}/.claude/),${HOME}/.claude/skills,${HOME}/.config/claude/skills)
 
 # Symlink each skill directory individually instead of the parent skills/ directory.
 # Symlinking the parent directory causes Claude Code to fail to load skills.
 # Keep per-skill NOTICE files with the installed skills for third-party attributions.
 # See: https://github.com/anthropics/claude-code/issues/25367
+skills: claude-skills agent-skills ## install custom skills
+
 claude-skills: ## install Claude Code custom skills
 	mkdir -p $(CLAUDE_SKILLS_DST_DIR)
-	@for skill in $(CLAUDE_SKILLS_SRC); do \
+	@for skill in $(SKILLS_SRC); do \
 		name=$$(basename $$skill); \
 		if [ -L "$(CLAUDE_SKILLS_DST_DIR)/$$name" ]; then \
 			echo "skip: $$name (already linked)"; \
 		else \
-			ln -s $$skill $(CLAUDE_SKILLS_DST_DIR)/$$name; \
-			echo "linked: $$name"; \
+			ln -s $$skill $(CLAUDE_SKILLS_DST_DIR)/$$name && echo "linked: $$name"; \
+		fi; \
+	done
+
+agent-skills: ## install agent custom skills
+	mkdir -p $(AGENT_SKILLS_DST_DIR)
+	@for skill in $(SKILLS_SRC); do \
+		name=$$(basename $$skill); \
+		if [ -L "$(AGENT_SKILLS_DST_DIR)/$$name" ]; then \
+			echo "skip: $$name (already linked)"; \
+		else \
+			ln -s $$skill $(AGENT_SKILLS_DST_DIR)/$$name && echo "linked: $$name"; \
 		fi; \
 	done
 
@@ -113,3 +127,4 @@ yazi:
 	ln -s ${PWD}/config/yazi ${HOME}/.config/yazi
 	cd ${HOME}/.config/yazi
 	ya pkg install
+	ya pkg upgrade
